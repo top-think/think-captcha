@@ -237,7 +237,10 @@ class Captcha
         // 输出图像
         imagepng($this->im);
         $content = ob_get_clean();
-        imagedestroy($this->im);
+
+        // GD 图像自 PHP 8.0 起为 GdImage 对象，由 GC 自动释放；
+        // imagedestroy() 自 PHP 8.5 起已废弃，改为释放引用，PHP 7 下同样即时回收
+        $this->im = null;
 
         // API调用模式
         if ($this->api) {
@@ -344,10 +347,12 @@ class Captcha
 
         $gb = $bgs[array_rand($bgs)];
 
-        [$width, $height] = @getimagesize($gb);
+        [$width, $height] = @getimagesize($gb) ?: [0, 0];
         // Resample
         $bgImage = @imagecreatefromjpeg($gb);
-        @imagecopyresampled($this->im, $bgImage, 0, 0, 0, 0, $this->imageW, $this->imageH, $width, $height);
-        @imagedestroy($bgImage);
+        if ($bgImage && $width && $height) {
+            imagecopyresampled($this->im, $bgImage, 0, 0, 0, 0, $this->imageW, $this->imageH, $width, $height);
+        }
+        // $bgImage 为局部变量，函数返回即释放，无需 imagedestroy()
     }
 }
